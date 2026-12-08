@@ -185,7 +185,7 @@ impl LifeGrid {
         });
         // Shift the states up
         (0..max_row).for_each(|row| {
-            self.shift_col(row, row + 1)
+            self.shift_col(row + 1, row)
         });
         // Put the top row states into the bottom row
         (0..top_row.len()).for_each(|col| {
@@ -202,7 +202,7 @@ impl LifeGrid {
         });
         // Shift the states down
         (0..=max_row - 1).rev().for_each(|row| {
-            self.shift_col(row + 1, row)
+            self.shift_col(row, row + 1)
         });
         // Put the bottom row states into the top row
         (0..bottom_row.len()).for_each(|col| {
@@ -219,7 +219,7 @@ impl LifeGrid {
         });
         // Shift states left
         (0..self.cell_count).for_each(|col| {
-            self.shift_row(col, col + 1)
+            self.shift_row(col + 1, col)
         });
         // Put the left states into the right row
         (0..left_column.len()).for_each(|row| {
@@ -235,8 +235,8 @@ impl LifeGrid {
             right_column.push(self.cell_state(row, max_col));
         });
         // Shift states right
-        (0..self.cell_count).for_each(|col| {
-            self.shift_row(col + 1, col)
+        (0..self.cell_count-1).rev().for_each(|col| {
+            self.shift_row(col, col + 1)
         });
         // // Put the right states into the left row
         (0..right_column.len()).for_each(|row| {
