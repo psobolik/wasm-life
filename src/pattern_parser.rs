@@ -60,11 +60,11 @@ impl PatternParser {
                         match ch {
                             'o' | 'x' | 'y' | 'z' => {
                                 if count == 0 {
-                                    cells.push(Cell::new(row as u32, col as u32));
+                                    cells.push(Cell::new(row, col));
                                     col += 1;
                                 } else {
                                     while count > 0 {
-                                        cells.push(Cell::new(row as u32, col as u32));
+                                        cells.push(Cell::new(row, col));
                                         col += 1;
                                         count -= 1;
                                     }

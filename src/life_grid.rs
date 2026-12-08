@@ -35,7 +35,7 @@ impl LifeGrid {
     }
     pub fn cell_state(&self, row: u32, col: u32) -> CellState {
         if self.in_grid(row as i32, col as i32) {
-            self.cell_states[self.cell_index(row, col)].clone()
+            self.cell_states[self.cell_index(row, col)]
         } else {
             CellState::Invalid
         }
@@ -70,9 +70,9 @@ impl LifeGrid {
             (0..self.cell_count).for_each(|col| {
                 let state = self.cell_state(row, col);
                 let neighbors = self.count_neighbors(row, col);
-                if state == CellState::Populated && (neighbors == 2 || neighbors == 3) {
-                    next_generation.push(Cell::new(row, col));
-                } else if state == CellState::Vacant && neighbors == 3 {
+                if (state == CellState::Populated && (neighbors == 2 || neighbors == 3))
+                    || (state == CellState::Vacant && neighbors == 3)
+                {
                     next_generation.push(Cell::new(row, col));
                 }
             })
@@ -88,7 +88,11 @@ impl LifeGrid {
         let height = upper_bounds.row() - lower_bounds.row() + 1;
         let width = upper_bounds.col() - lower_bounds.col() + 1;
 
-        let size = if width > height { Self::make_odd(width) } else { Self::make_odd(height) };
+        let size = if width > height {
+            Self::make_odd(width)
+        } else {
+            Self::make_odd(height)
+        };
         let min_row = lower_bounds.row() - (size - height) / 2;
         let min_col = lower_bounds.col() - (size - width) / 2;
 
@@ -110,7 +114,11 @@ impl LifeGrid {
         let height = upper_bounds.row() - lower_bounds.row() + 1;
         let width = upper_bounds.col() - lower_bounds.col() + 1;
 
-        let size = if width > height { Self::make_odd(width) } else { Self::make_odd(height) };
+        let size = if width > height {
+            Self::make_odd(width)
+        } else {
+            Self::make_odd(height)
+        };
         let min_row = lower_bounds.row() - (size - height) / 2;
         let min_col = lower_bounds.col() - (size - width) / 2;
 
@@ -125,12 +133,12 @@ impl LifeGrid {
     }
     pub fn flip_horizontal(&mut self) {
         let mut flipped: Vec<Cell> = vec![];
-        
+
         let lower_bounds = self.lower_bounds();
         let upper_bounds = self.upper_bounds();
-        
+
         let max_row_index = upper_bounds.row() - lower_bounds.row();
-        
+
         (0..=max_row_index).for_each(|row| {
             (lower_bounds.col()..=upper_bounds.col()).for_each(|col| {
                 if self.cell_state(lower_bounds.row() + row, col) == CellState::Populated {
@@ -157,9 +165,19 @@ impl LifeGrid {
         });
         self.set_populated_cells(flipped);
     }
+    fn shift_col(&mut self, from_row: u32, to_row: u32) {
+        (0..self.cell_count).for_each(|col| {
+            self.set_cell_state(to_row, col, self.cell_state(from_row, col));
+        })
+    }
+    fn shift_row(&mut self, from_col: u32, to_col: u32) {
+        (0..self.cell_count).for_each(|row| {
+            self.set_cell_state(row, to_col, self.cell_state(row, from_col));
+        })
+    }
     pub fn shift_up(&mut self) {
         let max_row = self.cell_count - 1;
-        
+
         // Remember the top row states
         let mut top_row: Vec<CellState> = vec![];
         (0..self.cell_count).for_each(|col| {
@@ -167,9 +185,7 @@ impl LifeGrid {
         });
         // Shift the states up
         (0..max_row).for_each(|row| {
-            (0..self.cell_count).for_each(|col| {
-                self.set_cell_state(row, col, self.cell_state(row + 1, col));
-            })
+            self.shift_col(row, row + 1)
         });
         // Put the top row states into the bottom row
         (0..top_row.len()).for_each(|col| {
@@ -184,20 +200,18 @@ impl LifeGrid {
         (0..self.cell_count).for_each(|col| {
             bottom_row.push(self.cell_state(max_row, col));
         });
-        // Shift the states up
+        // Shift the states down
         (0..=max_row - 1).rev().for_each(|row| {
-            (0..self.cell_count).for_each(|col| {
-                self.set_cell_state(row + 1, col, self.cell_state(row, col));
-            })
+            self.shift_col(row + 1, row)
         });
         // Put the bottom row states into the top row
         (0..bottom_row.len()).for_each(|col| {
             self.set_cell_state(0, col as u32, bottom_row[col]);
-        })
+        });
     }
     pub fn shift_left(&mut self) {
         let max_col = self.cell_count - 1;
-        
+
         // Remember the left column states
         let mut left_column: Vec<CellState> = vec![];
         (0..self.cell_count).for_each(|row| {
@@ -205,9 +219,7 @@ impl LifeGrid {
         });
         // Shift states left
         (0..self.cell_count).for_each(|col| {
-            (0..self.cell_count).for_each(|row| {
-                self.set_cell_state(row, col, self.cell_state(row, col + 1));
-            })
+            self.shift_row(col, col + 1)
         });
         // Put the left states into the right row
         (0..left_column.len()).for_each(|row| {
@@ -216,19 +228,17 @@ impl LifeGrid {
     }
     pub fn shift_right(&mut self) {
         let max_col = self.cell_count - 1;
-        
+
         // Remember the right column states
         let mut right_column: Vec<CellState> = vec![];
         (0..self.cell_count).for_each(|row| {
             right_column.push(self.cell_state(row, max_col));
         });
         // Shift states right
-        (0..=max_col - 1).rev().for_each(|col| {
-            (0..self.cell_count).for_each(|row| {
-                self.set_cell_state(row, col + 1, self.cell_state(row, col));
-            })
+        (0..self.cell_count).for_each(|col| {
+            self.shift_row(col + 1, col)
         });
-        // Put the right states into the left row
+        // // Put the right states into the left row
         (0..right_column.len()).for_each(|row| {
             self.set_cell_state(row as u32, 0, right_column[row]);
         })
@@ -236,32 +246,58 @@ impl LifeGrid {
 }
 impl LifeGrid {
     fn make_odd(n: u32) -> u32 {
-        if n % 2 == 0 { n + 1 } else { n }
+        if n.is_multiple_of(2) {
+            n + 1
+        } else {
+            n
+        }
+    }
+    fn test_cells<Fr, Fc>(&self, mut test_row: Fr, mut test_col: Fc)
+    where
+        Fr: FnMut(u32),
+        Fc: FnMut(u32),
+    {
+        (0..self.cell_count).for_each(|row| {
+            (0..self.cell_count).for_each(|col| {
+                if self.cell_state(row, col) == CellState::Populated {
+                    test_row(row);
+                    test_col(col);
+                }
+            })
+        });
     }
     fn lower_bounds(&self) -> Cell {
         let mut low_row = u32::MAX;
         let mut low_col = u32::MAX;
-        (0..self.cell_count).for_each(|row| {
-            (0..self.cell_count).for_each(|col| {
-                if self.cell_state(row, col) == CellState::Populated {
-                    if row < low_row { low_row = row; }
-                    if col < low_col { low_col = col; }
+        self.test_cells(
+            |row| {
+                if row < low_row {
+                    low_row = row;
                 }
-            })
-        });
+            },
+            |col| {
+                if col < low_col {
+                    low_col = col;
+                }
+            },
+        );
         Cell::new(low_row, low_col)
     }
     fn upper_bounds(&self) -> Cell {
         let mut high_row = 0;
         let mut high_col = 0;
-        (0..self.cell_count).for_each(|row| {
-            (0..self.cell_count).for_each(|col| {
-                if self.cell_state(row, col) == CellState::Populated {
-                    if row > high_row { high_row = row; }
-                    if col > high_col { high_col = col; }
+        self.test_cells(
+            |row| {
+                if row > high_row {
+                    high_row = row
                 }
-            })
-        });
+            },
+            |col| {
+                if col > high_col {
+                    high_col = col;
+                }
+            },
+        );
         Cell::new(high_row, high_col)
     }
     fn active_grid_size(&self) -> f64 {
@@ -307,17 +343,16 @@ impl LifeGrid {
         let document = window.document().expect("window should have a document");
         let element = document
             .get_element_by_id(canvas_id)
-            .expect(format!("document should have an element with ID '{}'", canvas_id).as_str());
+            .unwrap_or_else(|| panic!("document should have an element with ID '{}'", canvas_id));
         element
             .dyn_into::<web_sys::HtmlCanvasElement>()
             .map_err(|_| ())
-            .expect(
-                format!(
+            .unwrap_or_else(|_| {
+                panic!(
                     "element with ID '{}' should be an HTML canvas element",
                     canvas_id
                 )
-                .as_str(),
-            )
+            })
     }
     fn get_canvas_rendering_context_2d(
         canvas_element: &web_sys::HtmlCanvasElement,
